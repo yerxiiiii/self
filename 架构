@@ -1,0 +1,518 @@
+# 架构规范 - 工程计算通用前端项目
+
+**版本**: 1.0.0  
+**适用项目**: 工程计算类通用前端界面（纯HTML/CSS/JavaScript）  
+**目标**: 构建模块化、可复用、易维护的通用前端架构
+
+---
+
+## 📐 核心架构原则
+
+### 1. 通用性优先（Generality First）
+- 所有功能必须通过配置驱动，避免硬编码特定业务逻辑
+- 参数定义、验证规则、UI布局均通过配置文件控制
+- 代码应服务于"配置解释器"的角色，而非具体业务
+
+### 2. 模块化设计（Modular Design）
+- 每个功能模块独立封装，单一职责
+- 模块之间通过清晰的接口通信，低耦合
+- 任何模块都可以独立复用或替换
+
+### 3. 配置驱动（Configuration-Driven）
+- 业务逻辑外置为JSON配置文件
+- 配置文件是"产品"，代码是"引擎"
+- 用户通过修改配置文件实现定制，而非修改代码
+
+### 4. 渐进增强（Progressive Enhancement）
+- 核心功能使用原生JavaScript实现
+- 高级功能（如图表）可选依赖第三方库
+- 确保在不支持高级特性的环境下仍可用
+
+### 5. 文档即代码（Documentation as Code）
+- 每个模块都有详细的注释和使用示例
+- 配置文件包含完整的字段说明
+- README必须让非技术人员也能快速上手
+
+---
+
+## 📁 目录结构规范
+project-root/
+├── index.html # 主页面（最小化，仅引用核心文件）
+├── ARCHITECTURE.md # 本文档
+├── README.md # 用户文档（快速开始、配置指南）
+│
+├── src/ # 源代码目录
+│ ├── core/ # 核心模块（必需）
+│ │ ├── config-loader.js # 配置加载器
+│ │ ├── validator.js # 通用验证器
+│ │ ├── http-client.js # HTTP请求封装
+│ │ └── event-bus.js # 事件总线（模块通信）
+│ │
+│ ├── components/ # UI组件（可复用）
+│ │ ├── form-builder.js # 动态表单生成器
+│ │ ├── result-viewer.js # 结果展示组件
+│ │ ├── chart-renderer.js # 图表渲染组件
+│ │ └── error-handler.js # 错误提示组件
+│ │
+│ ├── utils/ # 工具函数（纯函数）
+│ │ ├── format.js # 数据格式化工具
+│ │ ├── unit-converter.js # 单位转换工具
+│ │ └── export.js # 数据导出工具
+│ │
+│ └── app.js # 应用入口（协调各模块）
+│
+├── config/ # 配置文件目录
+│ ├── config-schema.json # 配置文件的JSON Schema
+│ ├── config-template.json # 配置模板（带注释）
+│ └── examples/ # 示例配置
+│ ├── example-1.json # 示例1: 反激电路计算
+│ └── example-2.json # 示例2: 其他工程计算
+│
+├── examples/ # 完整示例页面
+│ ├── example-1.html # 示例1: 反激电路计算页面
+│ └── example-2.html # 示例2: 其他工程计算页面
+│
+├── docs/ # 详细文档
+│ ├── API.md # 接口文档
+│ ├── CONFIG-GUIDE.md # 配置指南
+│ └── DEVELOPMENT.md # 开发指南
+│
+└── assets/ # 静态资源（可选）
+├── css/
+│ └── styles.css # 全局样式
+└── lib/ # 第三方库（如Chart.js）
+└── chart.min.js
+**强制规则**:
+- ✅ 所有JavaScript文件放在 `src/` 目录下
+- ✅ 配置文件必须放在 `config/` 目录
+- ✅ 示例页面放在 `examples/` 目录
+- ❌ 禁止在根目录堆砌文件
+
+---
+
+## 🏷️ 命名约定
+
+### 文件命名
+- **JavaScript文件**: `kebab-case.js`（如 `form-builder.js`）
+- **HTML文件**: `kebab-case.html`（如 `example-1.html`）
+- **CSS文件**: `kebab-case.css`（如 `styles.css`）
+- **配置文件**: `kebab-case.json`（如 `config-template.json`）
+
+### 代码命名
+- **类/构造函数**: `PascalCase`（如 `FormBuilder`, `HttpClient`）
+- **函数/方法**: `camelCase`（如 `loadConfig`, `validateInput`）
+- **常量**: `UPPER_SNAKE_CASE`（如 `API_BASE_URL`, `MAX_RETRY_COUNT`）
+- **私有方法**: `_camelCase`（如 `_parseResponse`, `_handleError`）
+- **配置对象**: `camelCase`（如 `formConfig`, `chartOptions`）
+
+### CSS类命名
+- **BEM风格**: `block__element--modifier`
+- 示例: `form__input--required`, `result__card--success`
+
+**强制规则**:
+- ✅ 命名必须语义化，见名知意
+- ❌ 禁止使用拼音、缩写（除非是行业通用缩写）
+- ❌ 禁止单字母变量（除了循环中的 `i`, `j`, `k`）
+
+---
+
+## 🧩 模块设计规范
+
+### 模块封装标准
+每个模块必须遵循以下结构：
+
+```javascript
+/**
+ * 模块名称: FormBuilder
+ * 功能描述: 根据配置动态生成表单
+ * 依赖: validator.js, event-bus.js
+ * 作者: [作者]
+ * 版本: 1.0.0
+ */
+
+(function(window) {
+  'use strict';
+
+  // 私有变量
+  const _defaultConfig = { /* ... */ };
+
+  // 私有方法
+  function _validateConfig(config) {
+    // ...
+  }
+
+  // 公共类/函数
+  function FormBuilder(config) {
+    this.config = Object.assign({}, _defaultConfig, config);
+    this._init();
+  }
+
+  FormBuilder.prototype._init = function() {
+    // 初始化逻辑
+  };
+
+  FormBuilder.prototype.render = function(container) {
+    // 渲染逻辑
+  };
+
+  FormBuilder.prototype.getData = function() {
+    // 获取表单数据
+  };
+
+  // 导出到全局（或使用模块系统）
+  window.FormBuilder = FormBuilder;
+
+})(window);
+模块职责划分
+模块
+职责
+禁止
+core/
+核心功能、框架级代码
+不包含业务逻辑
+components/
+UI组件、交互逻辑
+不直接操作配置
+utils/
+纯函数、工具方法
+不依赖DOM、不修改状态
+app.js
+应用协调、模块组装
+不实现具体功能
+
+🔌 接口设计规范
+配置文件接口（config.json）
+{
+  "meta": {
+    "title": "反激电路计算器",
+    "description": "计算反激电路的关键参数",
+    "version": "1.0.0"
+  },
+
+  "api": {
+    "endpoint": "https://api.example.com/calculate",
+    "method": "POST",
+    "timeout": 30000,
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  },
+
+  "inputs": [
+    {
+      "id": "inputVoltage",
+      "label": "输入电压",
+      "type": "number",
+      "unit": "V",
+      "default": 220,
+      "validation": {
+        "required": true,
+        "min": 85,
+        "max": 265,
+        "errorMessage": "输入电压范围: 85-265V"
+      }
+    }
+  ],
+
+  "outputs": [
+    {
+      "id": "outputPower",
+      "label": "输出功率",
+      "type": "number",
+      "unit": "W",
+      "format": "%.2f"
+    }
+  ],
+
+  "charts": [
+    {
+      "id": "waveform",
+      "type": "line",
+      "title": "电压波形",
+      "xAxis": "时间 (μs)",
+      "yAxis": "电压 (V)",
+      "dataSource": "response.waveform"
+    }
+  ]
+}
+强制规则:
+✅ 所有配置字段必须有注释（在config-template.json中）
+✅ 配置必须符合 config-schema.json 定义的JSON Schema
+❌ 禁止在代码中硬编码配置值
+后端API接口标准
+请求格式:
+{
+  "parameters": {
+    "inputVoltage": 220,
+    "outputVoltage": 5,
+    "outputCurrent": 3
+  }
+}
+响应格式:
+{
+  "success": true,
+  "message": "计算成功",
+  "data": {
+    "outputs": {
+      "outputPower": 15.0,
+      "efficiency": 85.5
+    },
+    "waveform": [
+      {"x": 0, "y": 0},
+      {"x": 1, "y": 220}
+    ]
+  },
+  "timestamp": "2025-02-08T12:00:00Z"
+}
+错误响应:
+{
+  "success": false,
+  "message": "参数验证失败",
+  "errors": [
+    {
+      "field": "inputVoltage",
+      "message": "输入电压必须在85-265V之间"
+    }
+  ]
+}
+强制规则:
+✅ 后端必须返回标准的 success 字段
+✅ 错误必须包含 message 和 errors 数组
+❌ 禁止在前端假设后端返回结构（必须验证）
+
+✅ 代码质量标准
+函数复杂度
+单个函数最大长度: 50行（不含注释）
+圈复杂度: ≤ 10
+参数数量: ≤ 5个（超过5个使用对象传参）
+注释要求
+文件头注释: 必需（功能、依赖、作者、版本）
+函数注释: 必需（功能、参数、返回值、示例）
+复杂逻辑: 必需（关键算法、业务规则）
+注释覆盖率: ≥ 30%
+示例:
+/**
+ * 验证输入参数是否符合配置规则
+ * @param {Object} data - 用户输入数据
+ * @param {Array} rules - 验证规则数组
+ * @returns {Object} { valid: boolean, errors: Array }
+ * 
+ * @example
+ * const result = validateInput(
+ *   { voltage: 220 },
+ *   [{ field: 'voltage', min: 85, max: 265 }]
+ * );
+ * if (!result.valid) {
+ *   console.error(result.errors);
+ * }
+ */
+function validateInput(data, rules) {
+  // 实现逻辑
+}
+错误处理
+所有异步操作必须有错误处理（try-catch 或 .catch()）
+用户可见的错误必须友好（不暴露技术细节）
+错误必须记录到控制台（便于调试）
+// ✅ 正确示例
+async function fetchData(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return await response.json();
+  } catch (error) {
+    console.error('数据获取失败:', error);
+    throw new Error('服务暂时不可用，请稍后重试');
+  }
+}
+
+// ❌ 错误示例：没有错误处理
+async function fetchData(url) {
+  const response = await fetch(url);
+  return await response.json();
+}
+性能要求
+避免全局污染: 使用IIFE或模块模式
+避免内存泄漏: 及时移除事件监听器
+DOM操作最小化: 批量更新、使用DocumentFragment
+避免阻塞: 大量计算使用Web Worker（可选）
+
+🚫 禁止项（Anti-Patterns）
+1. 禁止硬编码业务逻辑
+// ❌ 错误示例
+function calculate() {
+  if (voltage === 220) {  // 硬编码
+    return power * 0.85;
+  }
+}
+
+// ✅ 正确示例
+function calculate(voltage, config) {
+  const factor = config.conversionFactor || 1;
+  return power * factor;
+}
+2. 禁止上帝类/上帝函数
+// ❌ 错误示例：一个函数做所有事情
+function handleEverything() {
+  loadConfig();
+  validateInput();
+  sendRequest();
+  renderResult();
+  updateChart();
+  // ...（100行代码）
+}
+
+// ✅ 正确示例：职责分离
+function init() {
+  const config = loadConfig();
+  const data = validateInput(config);
+  const result = await sendRequest(data);
+  renderResult(result);
+  updateChart(result);
+}
+3. 禁止回调地狱
+// ❌ 错误示例
+fetchConfig(function(config) {
+  validateInput(config, function(data) {
+    sendRequest(data, function(result) {
+      renderResult(result, function() {
+        // ...
+      });
+    });
+  });
+});
+
+// ✅ 正确示例：使用Promise或async/await
+async function init() {
+  const config = await fetchConfig();
+  const data = await validateInput(config);
+  const result = await sendRequest(data);
+  await renderResult(result);
+}
+4. 禁止直接操作DOM而不抽象
+// ❌ 错误示例：在业务逻辑中直接操作DOM
+function calculate() {
+  const result = doCalculation();
+  document.getElementById('result').innerText = result;
+}
+
+// ✅ 正确示例：通过组件抽象
+function calculate() {
+  const result = doCalculation();
+  ResultViewer.update(result);  // 组件负责DOM操作
+}
+5. 禁止使用全局变量存储状态
+// ❌ 错误示例
+var currentData = null;  // 全局变量
+
+// ✅ 正确示例：使用闭包或类封装
+const App = (function() {
+  let _state = null;  // 私有状态
+
+  return {
+    setState: function(data) { _state = data; },
+    getState: function() { return _state; }
+  };
+})();
+🎨 设计模式推荐
+1. 工厂模式（创建组件）
+function ComponentFactory(type, config) {
+  switch(type) {
+    case 'form':
+      return new FormBuilder(config);
+    case 'chart':
+      return new ChartRenderer(config);
+    default:
+      throw new Error('Unknown component type');
+  }
+}
+2. 观察者模式（事件通信）
+// EventBus实现模块间通信
+EventBus.on('calculation:complete', function(result) {
+  ResultViewer.update(result);
+  ChartRenderer.render(result.waveform);
+});
+
+EventBus.emit('calculation:complete', result);
+3. 策略模式（验证规则）
+const ValidationStrategies = {
+  required: (value) => value !== null && value !== '',
+  range: (value, min, max) => value >= min && value <= max,
+  pattern: (value, regex) => new RegExp(regex).test(value)
+};
+4. 单例模式（全局服务）
+const HttpClient = (function() {
+  let instance;
+
+  function createInstance() {
+    return {
+      get: function(url) { /* ... */ },
+      post: function(url, data) { /* ... */ }
+    };
+  }
+
+  return {
+    getInstance: function() {
+      if (!instance) {
+        instance = createInstance();
+      }
+      return instance;
+    }
+  };
+})();
+📖 文档要求
+README.md 必须包含
+快速开始（5分钟内运行起来）
+配置指南（如何修改config.json）
+接口文档（后端API规范）
+示例说明（示例1、示例2的用途）
+常见问题（FAQ）
+代码注释必须包含
+模块功能说明
+函数参数和返回值
+复杂逻辑的解释
+使用示例
+配置文件必须包含
+每个字段的说明
+取值范围和默认值
+示例值
+
+🔍 架构审查清单
+在提交代码前，请自查以下项目：
+结构层面
+[ ] 目录结构符合规范
+[ ] 文件命名符合约定
+[ ] 没有在根目录堆砌文件
+代码层面
+[ ] 每个模块职责单一
+[ ] 没有硬编码业务逻辑
+[ ] 函数长度 ≤ 50行
+[ ] 圈复杂度 ≤ 10
+[ ] 注释覆盖率 ≥ 30%
+接口层面
+[ ] 配置文件符合Schema
+[ ] API接口遵循标准格式
+[ ] 错误处理完善
+质量层面
+[ ] 所有示例可正常运行
+[ ] 主流浏览器测试通过（Chrome、Firefox、Edge、Safari）
+[ ] 没有控制台错误或警告
+文档层面
+[ ] README完整且可读
+[ ] 配置文件有详细注释
+[ ] 代码关键部分有注释
+
+📈 版本演进规划
+v1.0.0（当前版本）
+核心功能完整
+基础配置支持
+主要浏览器兼容
+v1.1.0（规划中）
+支持更多输入控件（日期选择器、文件上传）
+支持主题配置（深色模式）
+增加数据缓存功能
+v2.0.0（远期规划）
+支持TypeScript（可选）
+支持模块打包（Webpack/Rollup）
+支持单元测试框架
